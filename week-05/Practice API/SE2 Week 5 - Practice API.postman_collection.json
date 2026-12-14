@@ -1,0 +1,932 @@
+{
+  "info": {
+    "_postman_id": "9c1f3a40-5e21-4c7b-9a62-se2w5practice",
+    "name": "SE2 Week 5 - Practice API",
+    "description": "Software Engineering 2 · Week 5 · Eng. Mohamed Shehab\nFaculty of Computers and Information, Menoufia University\n\nEvery request here hits the local practice API. Start it first:\n\n    java -jar practice-api.jar\n\nThen import this collection and the environment next to it, and pick \"SE2 Week 5 - Local\" from the environment menu.\n\nNothing in this collection touches the internet.\n\nThe folders follow the session: read, write, auth, orders, then the failures. Two requests chain automatically — the login stores the token, and the POSTs store the new id for the DELETE that follows.\n\nThe shop at http://localhost:8080/shop.html sends these same requests when you click around it. Open DevTools there and compare.\n\nThe collection logs in by itself: a pre-request script calls POST /api/login once, stores the token, and every later request sends it as a Bearer token. Run any request and auth is already handled. The requests that are meant to return 401 send no token on purpose.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newProductId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "standard_user",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "secret_sauce",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 · Read",
+      "item": [
+        {
+          "name": "GET all products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Body is JSON and is a list\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "",
+                  "pm.test(\"X-Total-Count matches the number of items\", function () {",
+                  "    var header = Number(pm.response.headers.get(\"X-Total-Count\"));",
+                  "    pm.expect(header).to.eql(pm.response.json().length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "description": "The whole list. Open the Headers tab on the response and find X-Total-Count — a header the server added that is not in the body."
+          }
+        },
+        {
+          "name": "GET products filtered by category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?category=bags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "bags"
+                }
+              ]
+            },
+            "description": "Same endpoint, narrowed by a query parameter. The ? and everything after it is not part of the path."
+          }
+        },
+        {
+          "name": "GET one product · 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"It is the product we asked for\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "1"
+              ]
+            },
+            "description": "One resource, addressed by its id in the path."
+          }
+        },
+        {
+          "name": "GET a product that is not there · 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"The server explains itself\", function () {",
+                  "    pm.expect(pm.response.json()).to.have.property(\"error\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "999"
+              ]
+            },
+            "description": "Exactly the same request, for something that does not exist. 404 is the correct answer, not a failure of the API."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 · Write",
+      "item": [
+        {
+          "name": "POST create a product · 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"A Location header points at the new product\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/products/\");",
+                  "});",
+                  "",
+                  "pm.test(\"The server gave it an id\", function () {",
+                  "    pm.expect(pm.response.json().id).to.be.a(\"number\");",
+                  "});",
+                  "",
+                  "// keep the id so the next requests can use it",
+                  "pm.collectionVariables.set(\"newProductId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Menoufia Mug\",\n  \"price\": 12.5,\n  \"category\": \"kitchen\",\n  \"inStock\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "description": "201, not 200. The Location header tells you where the thing you just made now lives.\n\nRun it twice and the second one is a 409."
+          }
+        },
+        {
+          "name": "POST with a field missing · 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"The message names the missing field\", function () {",
+                  "    pm.expect(pm.response.json().error).to.include(\"name\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 12.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "description": "4xx means the problem is on the client side — what you sent. The server is fine."
+          }
+        },
+        {
+          "name": "POST a name that is taken · 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sauce Labs Backpack\",\n  \"price\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "description": "409 Conflict. The request is well formed and you are allowed to send it — it just clashes with what is already stored."
+          }
+        },
+        {
+          "name": "PUT replace a product · 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sauce Labs Bike Light\",\n  \"price\": 11.99,\n  \"category\": \"lights\",\n  \"inStock\": 35\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "2"
+              ]
+            },
+            "description": "PUT replaces the whole resource, so you send the whole thing."
+          }
+        },
+        {
+          "name": "PUT with fields missing · 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "2"
+              ]
+            },
+            "description": "This is the slide that makes PUT and PATCH click. Read the error message out loud."
+          }
+        },
+        {
+          "name": "PATCH one field · 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The price changed\", function () {",
+                  "    pm.expect(pm.response.json().price).to.eql(8.49);",
+                  "});",
+                  "",
+                  "pm.test(\"Everything else stayed as it was\", function () {",
+                  "    pm.expect(pm.response.json().category).to.eql(\"lights\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 8.49\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/products/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "2"
+              ]
+            },
+            "description": "PATCH changes the fields you send and leaves the rest alone. Same URL as PUT, different promise."
+          }
+        },
+        {
+          "name": "DELETE the product we made · 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "",
+                  "pm.test(\"The body really is empty\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{newProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{newProductId}}"
+              ]
+            },
+            "description": "204 means it worked and there is nothing to send back. An empty response pane is the right answer here, not a bug.\n\nThe id comes from the POST earlier in this folder."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 · Auth",
+      "item": [
+        {
+          "name": "POST login · 200 and a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"A token came back\", function () {",
+                  "    pm.expect(pm.response.json().token).to.be.a(\"string\");",
+                  "});",
+                  "",
+                  "// store it so the next request can send it",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"standard_user\",\n  \"password\": \"secret_sauce\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "description": "The same username and password they have been typing into saucedemo since week 3 — but sent as a request instead of typed into a form.\n\nYou do NOT have to run this first: the collection logs in by itself before the first request and stores the token. Run this one when you want the class to SEE the token arrive.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST login with a wrong password · 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"standard_user\",\n  \"password\": \"wrong\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "description": "401 Unauthorized. Note what is NOT in the reply: the server does not say which of the two was wrong.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET a protected resource · no token · 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/secret",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "secret"
+              ]
+            },
+            "description": "Run this before the next one so they see the 401 first.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET a protected resource · with token · 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/secret",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "secret"
+              ]
+            },
+            "description": "One header is the whole difference. This request sends no Authorization header of its own — it inherits Bearer {{token}} from the collection, and the collection logged in for you before the first request.\n\nOpen the Headers tab on the sent request to see it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 · Orders · the shop checkout",
+      "item": [
+        {
+          "name": "GET all orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Empty until the shop checks out, or until you POST one here."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST an order · 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "The same request the shop page sends when you press Checkout.\n\nOpen http://localhost:8080/shop.html, add something, log in and check out — then run GET all orders and you will see it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"standard_user\",\n  \"items\": \"Sauce Labs Backpack x1\",\n  \"total\": \"29.99\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"A Location header points at the new order\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/orders/\");",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"orderId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST with no customer · 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "A required field is missing. 400, and the message names the field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": \"Sauce Labs Backpack x1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST with an empty cart · 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "An order with nothing in it is refused.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"standard_user\",\n  \"items\": \"[]\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE on the collection · 405",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "405 Method Not Allowed — the endpoint exists but not for this verb. Different from 404."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 · When things go wrong",
+      "item": [
+        {
+          "name": "GET slow · three seconds",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/slow",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "slow"
+              ]
+            },
+            "description": "Watch the timer next to the status. This is why a test needs a timeout."
+          }
+        },
+        {
+          "name": "GET boom · 500",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 500\", function () {",
+                  "    pm.response.to.have.status(500);",
+                  "});",
+                  "",
+                  "// 5xx is a defect you report. 4xx usually is not."
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/boom",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "boom"
+              ]
+            },
+            "description": "5xx means the server broke. Nothing you sent is wrong — this one you write a defect report for."
+          }
+        },
+        {
+          "name": "GET teapot · 418",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/teapot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teapot"
+              ]
+            },
+            "description": "A real status code from a 1998 April Fools RFC, still in the standard. Good for one laugh and one point: status codes are agreed on, not invented per project."
+          }
+        },
+        {
+          "name": "POST reset the data",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reset"
+              ]
+            },
+            "description": "Puts the five original products back. Run it before the session, and after any demo that deleted something."
+          }
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Log in once, automatically, and keep the token for every request after.",
+          "// Run any request in this collection and the token is already there.",
+          "if (!pm.collectionVariables.get(\"token\")) {",
+          "    pm.sendRequest({",
+          "        url: pm.variables.replaceIn(\"{{baseUrl}}/api/login\"),",
+          "        method: \"POST\",",
+          "        header: { \"Content-Type\": \"application/json\" },",
+          "        body: {",
+          "            mode: \"raw\",",
+          "            raw: JSON.stringify({",
+          "                username: pm.variables.replaceIn(\"{{username}}\"),",
+          "                password: pm.variables.replaceIn(\"{{password}}\")",
+          "            })",
+          "        }",
+          "    }, function (err, res) {",
+          "        if (!err && res.code === 200) {",
+          "            pm.collectionVariables.set(\"token\", res.json().token);",
+          "            console.log(\"auto-login: token stored\");",
+          "        } else {",
+          "            console.log(\"auto-login failed - is practice-api.jar running?\");",
+          "        }",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ]
+}
